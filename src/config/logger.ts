@@ -1,0 +1,12 @@
+import pino from 'pino';
+
+export const logger = pino({
+  redact: [
+    'req.headers.authorization',
+    'password',
+    'secret',
+    'token',
+    'passwordHash',
+    'secretHash',
+  ],
+});

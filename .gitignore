@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.test
+coverage/
+.tmp-pdf/
+.local-pg-data/
+.local-pg.log

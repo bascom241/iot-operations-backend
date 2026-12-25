@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+}
+
+enum AlertOperator {
+  GT
+  GTE
+  LT
+  LTE
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertStatus {
+  ACTIVE
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum AlertType {
+  THRESHOLD_BREACH
+  DEVICE_OFFLINE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(OPERATOR)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Device {
+  id        String   @id @default(cuid())
+  deviceId  String   @unique
+  name      String
+  site      String?
+  location  String?
+  metadata  Json?
+  secretHash String
+  isActive  Boolean  @default(true)
+  lastSeenAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  readings Reading[]
+  batches TelemetryBatch[]
+  rules AlertRule[]
+  alerts Alert[]
+}
+
+model Parameter {
+  id String @id @default(cuid())
+  name String @unique
+  canonicalUnit String
+  minimumValue Float
+  maximumValue Float
+  createdAt DateTime @default(now())
+  readings Reading[]
+  rules AlertRule[]
+}
+
+model Reading {
+  id String @id @default(cuid())
+  deviceId String
+  parameterId String
+  value Float
+  unit String
+  recordedAt DateTime
+  receivedAt DateTime
+  createdAt DateTime @default(now())
+  device Device @relation(fields: [deviceId], references: [id])
+  parameter Parameter @relation(fields: [parameterId], references: [id])
+  @@index([deviceId, recordedAt])
+  @@index([parameterId, recordedAt])
+}
+
+model TelemetryBatch {
+  id String @id @default(cuid())
+  deviceId String
+  idempotencyKey String
+  payloadHash String
+  acceptedCount Int
+  receivedAt DateTime
+  createdAt DateTime @default(now())
+  device Device @relation(fields: [deviceId], references: [id])
+  @@unique([deviceId, idempotencyKey])
+}
+
+model AlertRule {
+  id String @id @default(cuid())
+  name String
+  deviceId String
+  parameterId String
+  operator AlertOperator
+  thresholdValue Float
+  severity Severity
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  device Device @relation(fields: [deviceId], references: [id])
+  parameter Parameter @relation(fields: [parameterId], references: [id])
+  alerts Alert[]
+  @@index([deviceId, parameterId, isActive])
+}
+
+model Alert {
+  id String @id @default(cuid())
+  deviceId String
+  alertRuleId String?
+  type AlertType
+  severity Severity
+  message String
+  status AlertStatus @default(ACTIVE)
+  triggeredValue Float?
+  triggeredAt DateTime @default(now())
+  acknowledgedAt DateTime?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  device Device @relation(fields: [deviceId], references: [id])
+  alertRule AlertRule? @relation(fields: [alertRuleId], references: [id])
+  @@index([deviceId, status])
+  @@index([status, severity])
+}
